@@ -1,0 +1,182 @@
+// =========================================================================
+//  SET THIS ONCE: paste the Web App /exec URL from Google Apps Script.
+//  Example: 'https://script.google.com/macros/s/AKfycb.../exec'
+// =========================================================================
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbx9K6jsrynpL8AKGvn1ce0cLvnqo-m6y_bardkXKUVZIy2w6xdL75xdQ1_Cd91HpbnUqw/exec';
+const POLL_MS = 3000;
+const POLL_TIMEOUT_MS = 5 * 60 * 1000;
+
+const $ = (s) => document.querySelector(s);
+const state = { file: null, rid: null, timer: null, stream: null };
+
+function setStatus(msg, isError = false) {
+  const el = $('#statusLine');
+  el.textContent = msg || '';
+  el.style.color = isError ? '#b4472a' : '#2e6b4f';
+}
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+async function loadConfig() {
+  try {
+    const r = await fetch(APPS_SCRIPT_URL + '?action=config');
+    const d = await r.json();
+    if (d.site_name) { $('#siteName').textContent = d.site_name; document.title = d.site_name + ' — Find your photos'; }
+    if (d.ttl_minutes) $('#consentBox').closest('label').querySelector('span').textContent +=
+      ` Links expire after ${d.ttl_minutes} minutes.`;
+  } catch (_) { /* keep defaults */ }
+}
+
+function pickFile(file) {
+  if (!file) return;
+  if (!file.type.startsWith('image/')) return setStatus('Please choose an image file.', true);
+  if (file.size > 8 * 1024 * 1024) return setStatus('That photo is larger than 8 MB.', true);
+  state.file = file;
+  $('#fileName').textContent = file.name;
+  const reader = new FileReader();
+  reader.onload = () => { $('#preview').src = reader.result; $('#previewWrap').hidden = false; };
+  reader.readAsDataURL(file);
+  setStatus('');
+  updateButton();
+}
+function updateButton() {
+  $('#searchBtn').disabled = !(state.file && $('#consentBox').checked && !APPS_SCRIPT_URL.includes('PASTE_'));
+}
+
+$('#dropzone').addEventListener('click', () => $('#fileInput').click());
+$('#dropzone').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') $('#fileInput').click(); });
+$('#dropzone').addEventListener('dragover', (e) => { e.preventDefault(); $('#dropzone').classList.add('over'); });
+$('#dropzone').addEventListener('dragleave', () => $('#dropzone').classList.remove('over'));
+$('#dropzone').addEventListener('drop', (e) => { e.preventDefault(); $('#dropzone').classList.remove('over'); pickFile(e.dataTransfer.files[0]); });
+$('#fileInput').addEventListener('change', () => pickFile($('#fileInput').files[0]));
+$('#consentBox').addEventListener('change', updateButton);
+
+$('#cameraBtn').addEventListener('click', async () => {
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.isSecureContext) {
+    try {
+      state.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+      $('#camVideo').srcObject = state.stream;
+      $('#camModal').hidden = false;
+    } catch (_) { $('#cameraInput').click(); }
+  } else {
+    $('#cameraInput').click();
+  }
+});
+$('#cameraInput').addEventListener('change', () => pickFile($('#cameraInput').files[0]));
+function stopCamera() {
+  if (state.stream) { state.stream.getTracks().forEach((t) => t.stop()); state.stream = null; }
+  $('#camModal').hidden = true;
+}
+$('#camClose').addEventListener('click', stopCamera);
+$('#camShutter').addEventListener('click', () => {
+  const v = $('#camVideo');
+  const c = document.createElement('canvas');
+  c.width = v.videoWidth; c.height = v.videoHeight;
+  c.getContext('2d').drawImage(v, 0, 0);
+  c.toBlob((blob) => { if (blob) pickFile(new File([blob], 'selfie.jpg', { type: 'image/jpeg' })); }, 'image/jpeg', 0.9);
+  stopCamera();
+});
+
+function asBase64(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(',')[1] || '');
+    r.onerror = reject;
+    r.readAsDataURL(file);
+  });
+}
+
+function renderResult(d) {
+  $('#formView').hidden = true;
+  $('#resultView').hidden = false;
+  $('#resultTitle').textContent = d.count ? `Found ${d.count} photo${d.count === 1 ? '' : 's'}` : 'No matches found';
+  $('#resultSub').textContent = d.count
+    ? 'Tap a photo to open or download the original from Google Drive.'
+    : (d.message || d.error || 'Please try another selfie.');
+  const mins = Math.max(1, Math.round(((d.expires_at || Date.now() / 1000 + (d.ttl_minutes || 120) * 60) - Date.now() / 1000) / 60));
+  $('#resultNotice').textContent = d.count
+    ? `These temporary links expire in about ${mins} minutes. Download what you need before then.`
+    : '';
+  $('#resultNotice').hidden = !d.count;
+  const grid = $('#grid');
+  grid.innerHTML = '';
+  for (const p of (d.photos || [])) {
+    const tile = document.createElement('article');
+    tile.className = 'tile';
+    const img = p.thumb_url
+      ? `<img src="${esc(p.thumb_url)}" alt="${esc(p.filename)}" loading="lazy">`
+      : '<img alt="Preview unavailable">';
+    tile.innerHTML = `${img}
+      <div class="tile-body">
+        <div class="tile-title" title="${esc(p.album + ' / ' + p.filename)}">${esc(p.album)}</div>
+        <div class="tile-meta"><span>${esc(p.taken_date || p.group || '')}</span><span class="badge">${Math.round(p.score * 100)}%</span></div>
+        <a href="${esc(p.download_url)}" target="_blank" rel="noopener">Download original ↗</a>
+      </div>`;
+    grid.appendChild(tile);
+  }
+}
+
+async function pollResult(rid) {
+  const started = Date.now();
+  clearInterval(state.timer);
+  state.timer = setInterval(async () => {
+    if (Date.now() - started > POLL_TIMEOUT_MS) {
+      clearInterval(state.timer);
+      setStatus('Still processing — please refresh in a minute.', true);
+      return;
+    }
+    try {
+      const r = await fetch(`${APPS_SCRIPT_URL}?action=status&rid=${encodeURIComponent(rid)}`);
+      const d = await r.json();
+      if (d.status === 'done' || d.error) {
+        clearInterval(state.timer);
+        setStatus('');
+        $('#searchBtn').disabled = false;
+        renderResult(d);
+      }
+    } catch (_) { /* retry */ }
+  }, POLL_MS);
+}
+
+$('#searchBtn').addEventListener('click', async () => {
+  if (!state.file || !$('#consentBox').checked) return;
+  if (APPS_SCRIPT_URL.includes('PASTE_')) return setStatus('Set APPS_SCRIPT_URL in app.js first.', true);
+  $('#searchBtn').disabled = true;
+  setStatus('Uploading your selfie…');
+  try {
+    const b64 = await asBase64(state.file);
+    // Content-Type text/plain is CORS-simple: Apps Script needs no preflight.
+    const r = await fetch(APPS_SCRIPT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        selfie: b64,
+        mime: state.file.type,
+        name: $('#nameInput').value.trim(),
+        consent: '1',
+      }),
+    });
+    const d = await r.json();
+    if (d.error) throw new Error(d.error);
+    state.rid = d.rid;
+    setStatus('Searching your photos… this takes a few seconds.');
+    pollResult(d.rid);
+  } catch (err) {
+    $('#searchBtn').disabled = false;
+    setStatus(err.message || 'Upload failed. Please try again.', true);
+  }
+});
+
+$('#newBtn').addEventListener('click', () => {
+  clearInterval(state.timer);
+  state.file = null; state.rid = null;
+  $('#resultView').hidden = true; $('#formView').hidden = false;
+  $('#previewWrap').hidden = true; $('#fileName').textContent = '';
+  $('#fileInput').value = ''; $('#cameraInput').value = '';
+  updateButton();
+});
+
+loadConfig();
+updateButton();

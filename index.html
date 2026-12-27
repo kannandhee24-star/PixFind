@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f2ea">
+  <title>PixFind — Find your photos</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h4l2-2h4l2 2h4v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.2"/></svg>
+      <span id="siteName">PixFind</span>
+    </div>
+    <span class="pill">Private selfie search</span>
+  </header>
+
+  <main>
+    <section id="formView" class="card">
+      <h1>Find your photos</h1>
+      <p class="intro">Add one clear selfie and we'll find the event photos you appear in — including group shots. No app to install.</p>
+
+      <label class="field">
+        <span class="label">Your selfie</span>
+        <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Choose a selfie">
+          <div class="drop-icon">📷</div>
+          <strong>Drop a photo here, or click to choose</strong>
+          <span>JPG, PNG or WebP · max 8 MB</span>
+        </div>
+        <input type="file" id="fileInput" accept="image/*" hidden>
+        <input type="file" id="cameraInput" accept="image/*" capture="user" hidden>
+        <div class="row">
+          <button type="button" class="btn ghost" id="cameraBtn">Use camera</button>
+          <span id="fileName" class="muted"></span>
+        </div>
+      </label>
+
+      <div id="previewWrap" class="preview" hidden><img id="preview" alt="Your selfie preview"></div>
+
+      <label class="field">
+        <span class="label">Your name <span class="muted tiny">(optional)</span></span>
+        <input class="input" id="nameInput" maxlength="60" placeholder="For the organiser's record">
+      </label>
+
+      <label class="consent">
+        <input type="checkbox" id="consentBox">
+        <span>I consent to my selfie being used to find photos I appear in. I understand the selfie is deleted immediately after matching, only a numeric face template is used, and my download links expire automatically.</span>
+      </label>
+
+      <button class="btn primary wide" id="searchBtn" disabled>Find my photos</button>
+      <p class="status" id="statusLine" role="status" aria-live="polite"></p>
+    </section>
+
+    <section id="resultView" class="card" hidden>
+      <div class="result-head">
+        <div>
+          <h1 id="resultTitle">Your photos</h1>
+          <p class="intro" id="resultSub"></p>
+        </div>
+        <button class="btn ghost" id="newBtn">New selfie</button>
+      </div>
+      <p class="notice" id="resultNotice" hidden></p>
+      <div class="grid" id="grid"></div>
+    </section>
+  </main>
+
+  <div class="cam-modal" id="camModal" hidden role="dialog" aria-modal="true" aria-label="Take a selfie">
+    <div class="cam-box">
+      <video id="camVideo" autoplay playsinline muted></video>
+      <div class="cam-guide"></div>
+      <div class="cam-actions">
+        <button class="btn ghost" id="camClose">Cancel</button>
+        <button class="btn primary" id="camShutter">Take photo</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
