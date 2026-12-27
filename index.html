@@ -105,11 +105,15 @@
   <div class="cam-modal" id="camModal" hidden role="dialog" aria-modal="true" aria-label="Take a selfie">
     <div class="cam-box">
       <video id="camVideo" autoplay playsinline muted></video>
-      <div class="cam-guide"></div>
       <div class="cam-actions">
         <button class="btn ghost" id="camClose">Cancel</button>
+        <button class="btn ghost" id="camFlip" type="button" title="Switch front / back camera">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 8a8 8 0 0 1 13.7-2.2L20 8M20 8v-4M20 16a8 8 0 0 1-13.7 2.2L4 16M4 16v4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span id="camFlipLabel">Switch camera</span>
+        </button>
         <button class="btn primary" id="camShutter">Take photo</button>
       </div>
+      <p class="cam-note" id="camNote" hidden></p>
     </div>
   </div>
 

@@ -116,10 +116,11 @@ main { max-width: 980px; margin: 0 auto; padding: 28px 18px 42px; }
 /* ---------- camera modal ---------- */
 .cam-modal { position: fixed; inset: 0; background: rgba(8, 22, 40, .72); backdrop-filter: blur(5px); display: grid; place-items: center; z-index: 30; padding: 16px; }
 .cam-box { background: #0b1b30; border-radius: var(--r-lg); overflow: hidden; max-width: 480px; width: 100%; box-shadow: var(--shadow-lg); }
-.cam-box video { width: 100%; display: block; }
-.cam-guide { width: 160px; height: 190px; border: 2px dashed rgba(255,255,255,.65); border-radius: 50%; margin: -220px auto 30px; position: relative; pointer-events: none; }
-.cam-actions { display: flex; justify-content: space-between; padding: 12px; }
+.cam-box video { width: 100%; display: block; max-height: 62vh; object-fit: cover; }
+.cam-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px; }
 .cam-actions .btn.ghost { background: rgba(255,255,255,.1); color: #fff; border-color: rgba(255,255,255,.2); }
+.cam-actions .btn.ghost:hover { background: rgba(255,255,255,.18); color: #fff; }
+.cam-note { margin: 0; padding: 0 14px 12px; color: #9cbcd9; font-size: .76rem; text-align: center; }
 
 /* ---------- footer ---------- */
 .site-foot { max-width: 980px; margin: 0 auto; padding: 0 18px 38px; display: flex; flex-direction: column; gap: 4px; align-items: center; text-align: center; color: var(--muted); font-size: .76rem; }

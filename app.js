@@ -7,7 +7,7 @@ const POLL_MS = 3000;
 const POLL_TIMEOUT_MS = 5 * 60 * 1000;
 
 const $ = (s) => document.querySelector(s);
-const state = { file: null, rid: null, timer: null, stream: null,
+const state = { file: null, rid: null, timer: null, stream: null, facing: 'user',
   photos: [], selected: new Set(), selectMode: false, zipTimer: null };
 let jsonpSeq = 0;
 
@@ -71,21 +71,50 @@ $('#dropzone').addEventListener('drop', (e) => { e.preventDefault(); $('#dropzon
 $('#fileInput').addEventListener('change', () => pickFile($('#fileInput').files[0]));
 $('#consentBox').addEventListener('change', updateButton);
 
-$('#cameraBtn').addEventListener('click', async () => {
-  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.isSecureContext) {
-    try {
-      state.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
-      $('#camVideo').srcObject = state.stream;
-      $('#camModal').hidden = false;
-    } catch (_) { $('#cameraInput').click(); }
-  } else {
-    $('#cameraInput').click();
+function stopStream() {
+  if (state.stream) { state.stream.getTracks().forEach((t) => t.stop()); state.stream = null; }
+}
+async function startCamera(facing, fallbackToNative = true) {
+  stopStream();
+  try {
+    state.stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: facing } }, audio: false
+    });
+    $('#camVideo').srcObject = state.stream;
+    $('#camModal').hidden = false;
+    $('#camFlipLabel').textContent = facing === 'user' ? 'Front camera' : 'Back camera';
+    $('#camFlip').title = facing === 'user' ? 'Switch to back camera' : 'Switch to front camera';
+    $('#camNote').hidden = true;
+    return true;
+  } catch (_) {
+    if (fallbackToNative) {
+      $('#camModal').hidden = true;
+      $('#cameraInput').setAttribute('capture', facing);
+      $('#cameraInput').click();
+    }
+    return false;
+  }
+}
+$('#cameraBtn').addEventListener('click', () => {
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.isSecureContext) startCamera(state.facing);
+  else $('#cameraInput').click();
+});
+$('#camFlip').addEventListener('click', async () => {
+  const prev = state.facing;
+  const next = prev === 'user' ? 'environment' : 'user';
+  state.facing = next;
+  if (!(await startCamera(next, false))) {
+    state.facing = prev;
+    await startCamera(prev, false);
+    $('#camNote').textContent = 'Only one camera is available on this device.';
+    $('#camNote').hidden = false;
   }
 });
 $('#cameraInput').addEventListener('change', () => pickFile($('#cameraInput').files[0]));
 function stopCamera() {
-  if (state.stream) { state.stream.getTracks().forEach((t) => t.stop()); state.stream = null; }
+  stopStream();
   $('#camModal').hidden = true;
+  $('#camNote').hidden = true;
 }
 $('#camClose').addEventListener('click', stopCamera);
 $('#camShutter').addEventListener('click', () => {
