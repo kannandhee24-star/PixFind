@@ -72,4 +72,6 @@ h1 { font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.7rem, 4v
 .cam-box video { width: 100%; display: block; }
 .cam-guide { width: 160px; height: 190px; border: 2px dashed rgba(255,255,255,.6); border-radius: 50%; margin: -220px auto 30px; position: relative; pointer-events: none; }
 .cam-actions { display: flex; justify-content: space-between; padding: 12px; }
-@media (max-width: 600px) { .card { padding: 18px; } main { padding: 14px 10px 40px; } }
+.site-foot { max-width: 940px; margin: 0 auto; padding: 0 16px 36px; text-align: center; color: var(--muted); font-size: .76rem; }
+.site-foot b { color: var(--ink); }
+@media (max-width: 600px) { .card { padding: 18px; } main { padding: 14px 10px 26px; } }
