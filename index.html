@@ -2,59 +2,90 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f6f2ea">
-  <title>PixFind — Find your photos</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c1b2e">
+  <title>PixFind Bridge — Find your photos</title>
+  <link rel="icon" href="brand/corps-of-signals.png">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h4l2-2h4l2 2h4v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.2"/></svg>
-      <span id="siteName">PixFind</span>
+
+  <nav class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-logo"><img src="brand/corps-of-signals.png" alt="Corps of Signals"></span>
+        <span class="brand-text">
+          <span class="brand-name" id="siteName">PixFind Bridge</span>
+          <span class="brand-tag">Private selfie photo search</span>
+        </span>
+      </div>
+      <span class="top-badge">SECURE · NO APP NEEDED</span>
     </div>
-    <span class="pill">Private selfie search</span>
-  </header>
+  </nav>
 
   <main>
-    <section id="formView" class="card">
-      <h1>Find your photos</h1>
-      <p class="intro">Add one clear selfie and we'll find the event photos you appear in — including group shots. No app to install.</p>
-
-      <label class="field">
-        <span class="label">Your selfie</span>
-        <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Choose a selfie">
-          <div class="drop-icon">📷</div>
-          <strong>Drop a photo here, or click to choose</strong>
-          <span>JPG, PNG or WebP · max 8 MB</span>
+    <section id="formView" class="card hero-card">
+      <div class="hero-glow" aria-hidden="true"></div>
+      <div class="hero-content">
+        <div class="hero-head">
+          <span class="kicker">Find every photo you're in</span>
+          <h1>Your moments,<br><em>beautifully found.</em></h1>
+          <p class="intro">Add one clear selfie and we'll gather the photos you appear in — solo, with friends, or in a group. No app install, no account, no photostream.</p>
         </div>
-        <input type="file" id="fileInput" accept="image/*" hidden>
-        <input type="file" id="cameraInput" accept="image/*" capture="user" hidden>
-        <div class="row">
-          <button type="button" class="btn ghost" id="cameraBtn">Use camera</button>
-          <span id="fileName" class="muted"></span>
+
+        <div class="form-grid">
+          <div class="upload-col">
+            <label class="field">
+              <span class="label">Your selfie</span>
+              <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Choose a selfie">
+                <div class="drop-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1L9 4h6l1.5 2h1A2.5 2.5 0 0 1 20 8.5v9A2.5 2.5 0 0 1 17.5 20h-11A2.5 2.5 0 0 1 4 17.5z" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.4"/><path d="M8 3h8" stroke-linecap="round" opacity=".6"/></svg>
+                </div>
+                <strong>Drop your photo here, or browse</strong>
+                <span>JPG, PNG or WebP · up to 8 MB</span>
+              </div>
+              <input type="file" id="fileInput" accept="image/*" hidden>
+              <input type="file" id="cameraInput" accept="image/*" capture="user" hidden>
+              <div class="row">
+                <button type="button" class="btn ghost" id="cameraBtn">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="6.5" width="19" height="13" rx="3"/><circle cx="12" cy="13" r="3.2"/><path d="M8 6.5 9.2 4.5h5.6L16 6.5"/></svg>
+                  Use camera
+                </button>
+                <span id="fileName" class="muted"></span>
+              </div>
+            </label>
+            <div id="previewWrap" class="preview" hidden><img id="preview" alt="Your selfie preview"></div>
+          </div>
+
+          <div class="details-col">
+            <label class="field">
+              <span class="label">Your name <span class="muted tiny">(optional)</span></span>
+              <input class="input" id="nameInput" maxlength="60" placeholder="For the organiser's record">
+            </label>
+
+            <label class="consent">
+              <input type="checkbox" id="consentBox">
+              <span>I consent to my selfie being used to find photos I appear in. I understand the selfie is deleted immediately after matching, only a numeric face template is used, and my download links expire automatically.</span>
+            </label>
+
+            <button class="btn primary wide cta" id="searchBtn" disabled>
+              <span>Find my photos</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <p class="status" id="statusLine" role="status" aria-live="polite"></p>
+            <div class="trust-row">
+              <span>🔒 Processed on the organiser's PC</span>
+              <span>⏳ Links expire automatically</span>
+            </div>
+          </div>
         </div>
-      </label>
-
-      <div id="previewWrap" class="preview" hidden><img id="preview" alt="Your selfie preview"></div>
-
-      <label class="field">
-        <span class="label">Your name <span class="muted tiny">(optional)</span></span>
-        <input class="input" id="nameInput" maxlength="60" placeholder="For the organiser's record">
-      </label>
-
-      <label class="consent">
-        <input type="checkbox" id="consentBox">
-        <span>I consent to my selfie being used to find photos I appear in. I understand the selfie is deleted immediately after matching, only a numeric face template is used, and my download links expire automatically.</span>
-      </label>
-
-      <button class="btn primary wide" id="searchBtn" disabled>Find my photos</button>
-      <p class="status" id="statusLine" role="status" aria-live="polite"></p>
+      </div>
     </section>
 
-    <section id="resultView" class="card" hidden>
+    <section id="resultView" class="card result-card" hidden>
       <div class="result-head">
         <div>
+          <span class="kicker">Your collection</span>
           <h1 id="resultTitle">Your photos</h1>
           <p class="intro" id="resultSub"></p>
         </div>
@@ -83,7 +114,8 @@
   </div>
 
   <footer class="site-foot">
-    <span><b>DheeTech</b> &middot; &copy; 2026 Kannan &middot; All rights reserved</span>
+    <span class="foot-brand"><b>DheeTech</b> &middot; &copy; 2026 Kannan &middot; All rights reserved</span>
+    <span class="foot-sub">Corps of Signals · Private face-find photo sharing</span>
   </footer>
 
   <script src="app.js"></script>
