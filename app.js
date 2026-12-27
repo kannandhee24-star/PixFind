@@ -8,6 +8,23 @@ const POLL_TIMEOUT_MS = 5 * 60 * 1000;
 
 const $ = (s) => document.querySelector(s);
 const state = { file: null, rid: null, timer: null, stream: null };
+let jsonpSeq = 0;
+
+// Google Apps Script Web Apps are called via JSONP so no CORS header is needed.
+function jsonp(params) {
+  return new Promise((resolve, reject) => {
+    const cb = '__pfCb_' + (++jsonpSeq) + '_' + Date.now();
+    const s = document.createElement('script');
+    const timer = setTimeout(() => { cleanup(); reject(new Error('Request timed out')); }, 15000);
+    function cleanup() { clearTimeout(timer); delete window[cb]; s.remove(); }
+    window[cb] = (data) => { cleanup(); resolve(data); };
+    const qs = Object.entries({ ...params, callback: cb })
+      .map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(v)).join('&');
+    s.src = APPS_SCRIPT_URL + (APPS_SCRIPT_URL.includes('?') ? '&' : '?') + qs;
+    s.onerror = () => { cleanup(); reject(new Error('Network error')); };
+    document.head.appendChild(s);
+  });
+}
 
 function setStatus(msg, isError = false) {
   const el = $('#statusLine');
@@ -20,9 +37,9 @@ function esc(s) {
 }
 
 async function loadConfig() {
+  if (APPS_SCRIPT_URL.includes('PASTE_')) return;
   try {
-    const r = await fetch(APPS_SCRIPT_URL + '?action=config');
-    const d = await r.json();
+    const d = await jsonp({ action: 'config' });
     if (d.site_name) { $('#siteName').textContent = d.site_name; document.title = d.site_name + ' — Find your photos'; }
     if (d.ttl_minutes) $('#consentBox').closest('label').querySelector('span').textContent +=
       ` Links expire after ${d.ttl_minutes} minutes.`;
@@ -128,8 +145,7 @@ async function pollResult(rid) {
       return;
     }
     try {
-      const r = await fetch(`${APPS_SCRIPT_URL}?action=status&rid=${encodeURIComponent(rid)}`);
-      const d = await r.json();
+      const d = await jsonp({ action: 'status', rid });
       if (d.status === 'done' || d.error) {
         clearInterval(state.timer);
         setStatus('');
@@ -147,22 +163,26 @@ $('#searchBtn').addEventListener('click', async () => {
   setStatus('Uploading your selfie…');
   try {
     const b64 = await asBase64(state.file);
-    // Content-Type text/plain is CORS-simple: Apps Script needs no preflight.
-    const r = await fetch(APPS_SCRIPT_URL, {
+    const rid = (window.crypto && crypto.randomUUID
+      ? crypto.randomUUID().replace(/-/g, '')
+      : String(Date.now()) + Math.random().toString(36).slice(2)).slice(0, 20);
+    // no-cors POST: the browser does not need a CORS response header; the
+    // client-generated rid is then used to poll for results via JSONP.
+    await fetch(APPS_SCRIPT_URL, {
       method: 'POST',
+      mode: 'no-cors',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({
+        rid,
         selfie: b64,
         mime: state.file.type,
         name: $('#nameInput').value.trim(),
         consent: '1',
       }),
     });
-    const d = await r.json();
-    if (d.error) throw new Error(d.error);
-    state.rid = d.rid;
+    state.rid = rid;
     setStatus('Searching your photos… this takes a few seconds.');
-    pollResult(d.rid);
+    pollResult(rid);
   } catch (err) {
     $('#searchBtn').disabled = false;
     setStatus(err.message || 'Upload failed. Please try again.', true);
