@@ -60,6 +60,12 @@
         </div>
         <button class="btn ghost" id="newBtn">New selfie</button>
       </div>
+      <div class="result-actions" id="resultActions" hidden>
+        <button class="btn ghost" id="selectBtn">Select</button>
+        <button class="btn primary" id="zipSelectedBtn" disabled>Download selected (ZIP)</button>
+        <button class="btn" id="zipAllBtn">Download all (ZIP)</button>
+      </div>
+      <p class="status" id="zipStatus" role="status" aria-live="polite"></p>
       <p class="notice" id="resultNotice" hidden></p>
       <div class="grid" id="grid"></div>
     </section>

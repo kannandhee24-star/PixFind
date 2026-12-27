@@ -7,7 +7,8 @@ const POLL_MS = 3000;
 const POLL_TIMEOUT_MS = 5 * 60 * 1000;
 
 const $ = (s) => document.querySelector(s);
-const state = { file: null, rid: null, timer: null, stream: null };
+const state = { file: null, rid: null, timer: null, stream: null,
+  photos: [], selected: new Set(), selectMode: false, zipTimer: null };
 let jsonpSeq = 0;
 
 // Google Apps Script Web Apps are called via JSONP so no CORS header is needed.
@@ -105,34 +106,67 @@ function asBase64(file) {
   });
 }
 
+function updateSelectionUI() {
+  $('#selectBtn').textContent = state.selectMode ? 'Done selecting' : 'Select';
+  $('#zipSelectedBtn').disabled = !state.selected.size;
+  $('#zipSelectedBtn').textContent = state.selected.size
+    ? `Download selected (${state.selected.size})` : 'Download selected (ZIP)';
+  for (const tile of $('#grid').querySelectorAll('.tile')) {
+    const on = state.selected.has(tile.dataset.id);
+    tile.classList.toggle('selected', on);
+    const cb = tile.querySelector('input[type=checkbox]');
+    if (cb) cb.checked = on;
+  }
+}
+
 function renderResult(d) {
   $('#formView').hidden = true;
   $('#resultView').hidden = false;
+  state.photos = d.photos || [];
+  state.selected.clear();
+  state.selectMode = false;
+  $('#resultActions').hidden = !state.photos.length;
+  $('#zipStatus').textContent = '';
   $('#resultTitle').textContent = d.count ? `Found ${d.count} photo${d.count === 1 ? '' : 's'}` : 'No matches found';
   $('#resultSub').textContent = d.count
-    ? 'Tap a photo to open or download the original from Google Drive.'
+    ? 'Download individual photos, or select several and get them as one ZIP.'
     : (d.message || d.error || 'Please try another selfie.');
   const mins = Math.max(1, Math.round(((d.expires_at || Date.now() / 1000 + (d.ttl_minutes || 120) * 60) - Date.now() / 1000) / 60));
   $('#resultNotice').textContent = d.count
-    ? `These temporary links expire in about ${mins} minutes. Download what you need before then.`
+    ? `Links and ZIPs expire in about ${mins} minutes. Download what you need before then.`
     : '';
   $('#resultNotice').hidden = !d.count;
   const grid = $('#grid');
   grid.innerHTML = '';
-  for (const p of (d.photos || [])) {
+  for (const p of state.photos) {
     const tile = document.createElement('article');
     tile.className = 'tile';
+    tile.dataset.id = p.id;
     const img = p.thumb_url
       ? `<img src="${esc(p.thumb_url)}" alt="${esc(p.filename)}" loading="lazy">`
       : '<img alt="Preview unavailable">';
     tile.innerHTML = `${img}
       <div class="tile-body">
-        <div class="tile-title" title="${esc(p.album + ' / ' + p.filename)}">${esc(p.album)}</div>
+        <label class="tile-check" onclick="event.stopPropagation()">
+          <input type="checkbox" ${state.selectMode ? '' : 'hidden'}>
+          <span class="tile-title" title="${esc(p.album + ' / ' + p.filename)}">${esc(p.album)}</span>
+        </label>
         <div class="tile-meta"><span>${esc(p.taken_date || p.group || '')}</span><span class="badge">${Math.round(p.score * 100)}%</span></div>
-        <a href="${esc(p.download_url)}" target="_blank" rel="noopener">Download original ↗</a>
+        <a href="${esc(p.download_url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Download original ↗</a>
       </div>`;
+    tile.addEventListener('click', () => {
+      if (!state.selectMode) return;
+      if (state.selected.has(p.id)) state.selected.delete(p.id);
+      else state.selected.add(p.id);
+      updateSelectionUI();
+    });
+    tile.querySelector('input[type=checkbox]').addEventListener('change', (e) => {
+      if (e.target.checked) state.selected.add(p.id); else state.selected.delete(p.id);
+      updateSelectionUI();
+    });
     grid.appendChild(tile);
   }
+  updateSelectionUI();
 }
 
 async function pollResult(rid) {
@@ -189,9 +223,68 @@ $('#searchBtn').addEventListener('click', async () => {
   }
 });
 
+$('#selectBtn').addEventListener('click', () => {
+  state.selectMode = !state.selectMode;
+  if (!state.selectMode) state.selected.clear();
+  for (const cb of $('#grid').querySelectorAll('input[type=checkbox]')) cb.hidden = !state.selectMode;
+  updateSelectionUI();
+});
+
+function newRid() {
+  return (window.crypto && crypto.randomUUID
+    ? crypto.randomUUID().replace(/-/g, '')
+    : String(Date.now()) + Math.random().toString(36).slice(2)).slice(0, 20);
+}
+
+async function requestZip(ids) {
+  if (!ids.length || !state.rid) return;
+  if (APPS_SCRIPT_URL.includes('PASTE_')) return setStatus('Set APPS_SCRIPT_URL in app.js first.', true);
+  const zrid = newRid();
+  const btn = $('#zipSelectedBtn');
+  const btnAll = $('#zipAllBtn');
+  btn.disabled = btnAll.disabled = true;
+  $('#zipStatus').textContent = `Preparing a ZIP of ${ids.length} photo${ids.length === 1 ? '' : 's'}…`;
+  try {
+    await fetch(APPS_SCRIPT_URL, {
+      method: 'POST', mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'zip', rid: zrid, source_rid: state.rid,
+                             ids: ids.join(','), consent: '1' }),
+    });
+    const started = Date.now();
+    clearInterval(state.zipTimer);
+    state.zipTimer = setInterval(async () => {
+      if (Date.now() - started > 5 * 60 * 1000) {
+        clearInterval(state.zipTimer);
+        $('#zipStatus').textContent = 'Still preparing — please refresh in a minute.';
+        btn.disabled = btnAll.disabled = false;
+        return;
+      }
+      try {
+        const d = await jsonp({ action: 'status', rid: zrid });
+        if (d.status === 'done' || d.error) {
+          clearInterval(state.zipTimer);
+          btn.disabled = btnAll.disabled = false;
+          if (d.error) { $('#zipStatus').textContent = d.error; return; }
+          if (!d.download_url) { $('#zipStatus').textContent = 'No photos available for that selection.'; return; }
+          $('#zipStatus').textContent = 'Your ZIP is ready — download starting…';
+          window.location.href = d.download_url;
+        }
+      } catch (_) { /* retry */ }
+    }, 3000);
+  } catch (err) {
+    $('#zipStatus').textContent = err.message || 'Could not prepare the ZIP.';
+    btn.disabled = btnAll.disabled = false;
+  }
+}
+
+$('#zipSelectedBtn').addEventListener('click', () => requestZip(Array.from(state.selected)));
+$('#zipAllBtn').addEventListener('click', () => requestZip(state.photos.map((p) => p.id)));
+
 $('#newBtn').addEventListener('click', () => {
   clearInterval(state.timer);
-  state.file = null; state.rid = null;
+  clearInterval(state.zipTimer);
+  state.file = null; state.rid = null; state.selected.clear(); state.selectMode = false;
   $('#resultView').hidden = true; $('#formView').hidden = false;
   $('#previewWrap').hidden = true; $('#fileName').textContent = '';
   $('#fileInput').value = ''; $('#cameraInput').value = '';
